@@ -6,7 +6,8 @@ import pytest
 from fastapi import HTTPException
 from PIL import Image
 
-from server.api.amazon import image_path, listing_fields, normalize_image, parse_listing_link
+from homebox_companion.core.exceptions import LLMServiceError
+from server.api.amazon import image_path, listing_fields, normalize_image, parse_listing_link, summarize_description
 
 ASIN = "B0HCNR4BXS"
 SOURCE = f"https://www.amazon.it/dp/{ASIN}"
@@ -76,6 +77,38 @@ def test_description_takes_precedence_and_is_bounded():
     item = listing_fields({"title": "Present", "description": "a" * 1001, "bullets": ["ignored"]}, ASIN, SOURCE, 30)
     assert item.description == "a" * 1000
     assert item.shortened
+
+
+@pytest.mark.asyncio
+async def test_summary_uses_full_listing_and_configured_preferences(monkeypatch):
+    from homebox_companion.core.field_preferences import FieldPreferences
+
+    async def completion(messages, **kwargs):
+        assert "Italian" in messages[0]["content"]
+        assert "Concise specifications" in messages[0]["content"]
+        assert "late detail" in messages[1]["content"]
+        assert "bullet detail" in messages[1]["content"]
+        return {"description": "Riassunto del prodotto"}
+
+    monkeypatch.setattr("server.api.amazon.json_completion", completion)
+    monkeypatch.setattr(
+        "server.api.amazon.load_field_preferences",
+        lambda: FieldPreferences(output_language="Italian", description="Concise specifications"),
+    )
+    assert await summarize_description({"description": "a" * 1200 + "late detail", "bullets": ["bullet detail"]}) == (
+        "Riassunto del prodotto"
+    )
+
+
+@pytest.mark.asyncio
+async def test_summary_skips_empty_and_rejects_empty_response(monkeypatch):
+    async def completion(*args, **kwargs):
+        return {"description": " "}
+
+    monkeypatch.setattr("server.api.amazon.json_completion", completion)
+    assert await summarize_description({"title": "Product"}) == ""
+    with pytest.raises(LLMServiceError):
+        await summarize_description({"description": "Product details"})
 
 
 @pytest.mark.parametrize("data", [{}, {"asin": "B000000001", "title": "Different listing"}])
