@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { X } from '@lucide/svelte';
 	import { request, requestBlobUrl } from '$lib/api/client';
 	import type { ReviewItem } from '$lib/types';
 	import Button from './Button.svelte';
@@ -115,22 +116,41 @@
 </script>
 
 <section
-	class="mb-4 space-y-4 rounded-xl border border-neutral-700 p-4"
+	class="mb-4 space-y-6 rounded-2xl border border-neutral-700 bg-neutral-950 p-5 sm:p-6"
 	aria-label="Import from Amazon"
 >
-	<h2 class="font-semibold">Import from Amazon</h2>
+	<div class="flex items-start gap-4">
+		<div
+			class="flex size-14 shrink-0 items-center justify-center rounded-xl bg-neutral-800 text-4xl font-semibold text-neutral-100"
+			aria-hidden="true"
+		>
+			a
+		</div>
+		<div class="min-w-0 flex-1">
+			<h2 class="text-h3 font-semibold text-neutral-100">Import from Amazon</h2>
+			<p class="text-body-sm text-neutral-400">Add an item by pasting its Amazon product link.</p>
+		</div>
+		<button
+			type="button"
+			class="flex size-10 shrink-0 items-center justify-center rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100"
+			aria-label="Return to photo capture"
+			onclick={onCancel}
+		>
+			<X size={22} strokeWidth={1.5} />
+		</button>
+	</div>
 	{#if !listing}
 		<form
-			class="space-y-3"
+			class="space-y-4"
 			onsubmit={(event) => {
 				event.preventDefault();
 				void lookup();
 			}}
 		>
-			<label class="block" for="amazon-url">Amazon product link</label>
+			<label class="block font-medium text-neutral-100" for="amazon-url">Amazon product link</label>
 			<input
 				id="amazon-url"
-				class="w-full rounded-lg border border-neutral-600 bg-neutral-900 p-3"
+				class="w-full rounded-xl border border-neutral-600 bg-neutral-900 p-4 text-neutral-100 placeholder:text-neutral-500"
 				inputmode="url"
 				placeholder="amazon.it/dp/B0HCNR4BXS"
 				bind:value={link}
@@ -138,9 +158,11 @@
 				maxlength="4096"
 				disabled={busy}
 			/>
-			<Button type="submit" disabled={busy || !link.trim()}
-				>{busy ? 'Looking up…' : 'Look up product'}</Button
-			>
+			<div class="flex justify-end">
+				<Button type="submit" disabled={busy || !link.trim()}
+					>{busy ? 'Looking up…' : 'Look up product'}</Button
+				>
+			</div>
 		</form>
 	{:else}
 		<p>{listing.name || 'Product name unavailable; enter it in review.'}</p>
@@ -208,5 +230,4 @@
 		</div>
 	{/if}
 	{#if error}<p role="alert" class="text-error-400">{error}</p>{/if}
-	<Button variant="secondary" onclick={onCancel}>Return to photo capture</Button>
 </section>
