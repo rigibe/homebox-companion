@@ -525,7 +525,7 @@
 		{#if amazonEnabled && !reviewPreview && status === 'capturing'}
 			{#if showAmazon}
 				<AmazonImport onCancel={() => (showAmazon = false)} onReview={openAmazonReview} />
-			{:else}
+			{:else if images.length > 0}
 				<div class="mb-4">
 					<Button
 						variant="secondary"
@@ -894,14 +894,16 @@
 					</div>
 				{/each}
 			</div>
-		{:else}
+		{:else if !showAmazon}
 			<!-- Enhanced empty state -->
-			<div class="mb-6 flex flex-col items-center px-4 py-12">
+			<div
+				class="mb-6 flex min-h-80 flex-col items-center justify-center px-2 py-12 sm:min-h-112"
+			>
 				<!-- Capture buttons -->
-				<div class="mb-6 flex gap-4">
+				<div class="mb-6 flex w-full max-w-md justify-center gap-3 sm:gap-4">
 					<button
 						type="button"
-						class="group flex aspect-square w-28 items-center justify-center rounded-2xl bg-primary-500/10 transition-all hover:bg-primary-500/20"
+						class="group flex aspect-square w-28 max-w-[30%] items-center justify-center rounded-2xl bg-primary-500/10 transition-all hover:bg-primary-500/20 sm:w-36"
 						onclick={() => cameraInput?.click()}
 					>
 						<div class="flex flex-col items-center gap-2">
@@ -918,7 +920,7 @@
 					</button>
 					<button
 						type="button"
-						class="group flex aspect-square w-28 items-center justify-center rounded-2xl bg-primary-500/10 transition-all hover:bg-primary-500/20"
+						class="group flex aspect-square w-28 max-w-[30%] items-center justify-center rounded-2xl bg-primary-500/10 transition-all hover:bg-primary-500/20 sm:w-36"
 						onclick={() => fileInput?.click()}
 					>
 						<div class="flex flex-col items-center gap-2">
@@ -933,6 +935,23 @@
 							>
 						</div>
 					</button>
+					{#if amazonEnabled && status === 'capturing'}
+						<button
+							type="button"
+							class="group flex aspect-square w-28 max-w-[30%] items-center justify-center rounded-2xl bg-primary-500/10 transition-all hover:bg-primary-500/20 sm:w-36"
+							disabled={isStartingAnalysis}
+							onclick={() => (showAmazon = true)}
+						>
+							<div
+								class="flex flex-col items-center gap-2 text-primary-400 transition-colors group-hover:text-primary-300"
+							>
+								<span class="flex h-10 items-center text-4xl font-semibold" aria-hidden="true"
+									>a</span
+								>
+								<span class="text-caption font-medium">Amazon</span>
+							</div>
+						</button>
+					{/if}
 				</div>
 
 				<h3 class="mb-2 text-center text-h3 text-neutral-100">Capture your items</h3>
