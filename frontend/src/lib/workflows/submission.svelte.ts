@@ -97,9 +97,10 @@ export class SubmissionService {
 		itemId: string,
 		confirmedItem: ConfirmedItem,
 		signal?: AbortSignal
-	): Promise<{ primaryFailed: boolean; additionalFailed: boolean }> {
+	): Promise<{ primaryFailed: boolean; additionalFailed: boolean; failedPhotos: number[] }> {
 		let primaryFailed = false;
 		let additionalFailed = false;
+		const failedPhotos: number[] = [];
 
 		// Upload custom thumbnail (replaces original) or compressed/original image as primary
 		if (confirmedItem.customThumbnail) {
@@ -159,11 +160,13 @@ export class SubmissionService {
 		// If primary image failed, don't bother with additional images
 		// The item will be deleted anyway
 		if (primaryFailed) {
-			return { primaryFailed, additionalFailed: false };
+			failedPhotos.push(1);
+			if (confirmedItem.importSource !== 'amazon')
+				return { primaryFailed, additionalFailed, failedPhotos };
 		}
 
 		// Upload additional images (prefer compressed versions)
-		const additionalToUpload: File[] = [];
+		const additionalToUpload: { file: File; photo: number }[] = [];
 
 		// Use compressed additional images if available
 		if (
@@ -176,21 +179,24 @@ export class SubmissionService {
 						confirmedItem.compressedAdditionalDataUrls[i],
 						`${confirmedItem.name.replace(/\s+/g, '_')}_${i + 1}.jpg`
 					);
-					additionalToUpload.push(additionalFile);
+					additionalToUpload.push({ file: additionalFile, photo: i + 2 });
 				} catch (error) {
 					log.error(`Failed to convert compressed additional image ${i}`, error);
 					additionalFailed = true;
+					failedPhotos.push(i + 2);
 				}
 			}
 		} else if (confirmedItem.additionalImages && confirmedItem.additionalImages.length > 0) {
 			// Fallback to original additional images
-			additionalToUpload.push(...confirmedItem.additionalImages);
+			additionalToUpload.push(
+				...confirmedItem.additionalImages.map((file, i) => ({ file, photo: i + 2 }))
+			);
 		}
 
 		// Upload all additional images
-		for (const addImage of additionalToUpload) {
+		for (const { file, photo } of additionalToUpload) {
 			try {
-				await withRetry(() => itemsApi.uploadAttachment(itemId, addImage, { signal }), {
+				await withRetry(() => itemsApi.uploadAttachment(itemId, file, { signal }), {
 					maxAttempts: 3,
 					onRetry: (attempt) => log.debug(`Retrying additional image upload (attempt ${attempt})`),
 				});
@@ -200,10 +206,11 @@ export class SubmissionService {
 				}
 				log.error(`Failed to upload additional image for ${confirmedItem.name}`, error);
 				additionalFailed = true;
+				failedPhotos.push(photo);
 			}
 		}
 
-		return { primaryFailed, additionalFailed };
+		return { primaryFailed, additionalFailed, failedPhotos };
 	}
 
 	/** Submit a single item. Updates itemStatuses. Returns status, optional error, and created ID. */
@@ -269,7 +276,7 @@ export class SubmissionService {
 					const uploadResult = await this.uploadAttachments(createdItem.id, confirmedItem, signal);
 
 					// If primary image failed, delete the created item and mark as failed
-					if (uploadResult.primaryFailed) {
+					if (uploadResult.primaryFailed && confirmedItem.importSource !== 'amazon') {
 						log.warn(
 							`Primary image upload failed for ${confirmedItem.name}, deleting item ${createdItem.id}`
 						);
@@ -297,7 +304,7 @@ export class SubmissionService {
 					}
 
 					// Primary succeeded - check for additional image failures
-					if (uploadResult.additionalFailed) {
+					if (uploadResult.additionalFailed && confirmedItem.importSource !== 'amazon') {
 						log.warn(
 							`Additional images failed to upload for ${confirmedItem.name} (item created successfully)`
 						);
@@ -327,15 +334,26 @@ export class SubmissionService {
 					}
 
 					// Determine final status based on all upload/update results
+					const errors: string[] = [];
+					if (uploadResult.failedPhotos.length) {
+						errors.push(
+							`Item created, but photo(s) ${uploadResult.failedPhotos.join(', ')} failed to upload.`
+						);
+					}
 					if (assetIdFailed) {
 						// Asset ID assignment failed - item created but with issue
 						log.warn(
 							`Asset ID assignment failed for ${confirmedItem.name}, item created without custom ID`
 						);
+						errors.push(
+							`Asset ID '${confirmedItem.asset_id}' could not be assigned to '${confirmedItem.name}'`
+						);
+					}
+					if (errors.length) {
 						this.itemStatuses = { ...this.itemStatuses, [index]: 'partial_success' };
 						return {
 							status: 'partial_success',
-							error: `Asset ID '${confirmedItem.asset_id}' could not be assigned to '${confirmedItem.name}'`,
+							error: errors.join(' '),
 							createdId: createdItem.id,
 						};
 					}

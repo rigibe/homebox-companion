@@ -154,8 +154,10 @@ export class ScanPersistence {
 			const hydrateLegacy = (item: ReviewItem, stored: { photos?: unknown; reviewId?: string }) => {
 				item.reviewId ??= createUuidV4();
 				if (stored.photos === undefined && !item.originalFile) {
-					item.originalFile = images[item.sourceImageIndex]?.file;
-					item.additionalImages ??= images[item.sourceImageIndex]?.additionalFiles;
+					const source =
+						item.sourceImageIndex === undefined ? undefined : images[item.sourceImageIndex];
+					item.originalFile = source?.file;
+					item.additionalImages ??= source?.additionalFiles;
 				}
 			};
 			detectedItems.forEach((item, index) => hydrateLegacy(item, session.detectedItems[index]));

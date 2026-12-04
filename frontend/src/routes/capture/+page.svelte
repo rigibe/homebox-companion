@@ -17,6 +17,8 @@
 	import { validateCaptureImage } from '$lib/utils/validateCaptureImage';
 	import { captureSessionScope } from '$lib/services/scanPersistence';
 	import Button from '$lib/components/Button.svelte';
+	import AmazonImport from '$lib/components/AmazonImport.svelte';
+	import type { ReviewItem } from '$lib/types';
 	import AppContainer from '$lib/components/AppContainer.svelte';
 	import StepIndicator from '$lib/components/StepIndicator.svelte';
 	import AnalysisProgressBar from '$lib/components/AnalysisProgressBar.svelte';
@@ -51,6 +53,8 @@
 	let additionalCameraInputs: { [key: number]: HTMLInputElement } = {};
 	let analysisAnimationComplete = $state(false);
 	let isStartingAnalysis = $state(false);
+	let amazonEnabled = $state(false);
+	let showAmazon = $state(false);
 	let scrollTimeout: number | null = null;
 	let disposed = false;
 
@@ -162,6 +166,7 @@
 			if (disposed) return;
 			maxImages = config.capture_max_images;
 			maxFileSizeMb = config.capture_max_file_size_mb;
+			amazonEnabled = config.amazon_import_enabled === true;
 		} catch (error) {
 			log.warn('Failed to load capture config, using defaults', error);
 		}
@@ -187,6 +192,11 @@
 		disposed = true;
 		clearScrollTimeout();
 	});
+
+	async function openAmazonReview(item: ReviewItem) {
+		if (disposed || !(await workflow.reviewAmazonListing(item)) || disposed) return;
+		await goto(resolve('/review'));
+	}
 
 	// Handle analysis animation completion - navigate directly to avoid CaptureButtons appearing
 	function handleAnalysisComplete(attemptId: number) {
@@ -512,6 +522,19 @@
 		{/if}
 
 		<!-- Partial failure panel (when some images failed analysis) -->
+		{#if amazonEnabled && !reviewPreview && status === 'capturing'}
+			{#if showAmazon}
+				<AmazonImport onCancel={() => (showAmazon = false)} onReview={openAmazonReview} />
+			{:else}
+				<div class="mb-4">
+					<Button
+						variant="secondary"
+						disabled={isStartingAnalysis}
+						onclick={() => (showAmazon = true)}>Import from Amazon</Button
+					>
+				</div>
+			{/if}
+		{/if}
 		{#if status === 'partial_analysis'}
 			<div
 				class="mb-4 rounded-xl border border-warning-500/30 bg-warning-500/10 p-4"
@@ -962,7 +985,7 @@
 			<Button
 				variant="primary"
 				full
-				disabled={images.length === 0 || isStartingAnalysis}
+				disabled={images.length === 0 || isStartingAnalysis || showAmazon}
 				onclick={startAnalysis}
 			>
 				{#if isStartingAnalysis}

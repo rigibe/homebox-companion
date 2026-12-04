@@ -119,6 +119,7 @@ export interface ConfigResponse {
 	homebox_url: string;
 	llm_model: string;
 	ai_request_timeout_seconds: number;
+	amazon_import_enabled?: boolean;
 	update_check_enabled: boolean;
 	image_quality: string;
 	log_level: string;

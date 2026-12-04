@@ -128,6 +128,8 @@ class Settings(BaseSettings):
     # Capture limits (frontend-enforced, configurable for users who want to risk larger sessions)
     capture_max_images: int = 30  # Max images per capture session
     capture_max_file_size_mb: int = 10  # Max file size per image in MB
+    amazon_scraper_url: str = ""  # Operator-configured private lookup service
+    amazon_marketplaces: str = "IT"  # Enable additional storefronts after verifying them
 
     # Rate limiting configuration (prevents hitting OpenAI API limits)
     # Default values are 80% of Tier 1 limits for safety margin

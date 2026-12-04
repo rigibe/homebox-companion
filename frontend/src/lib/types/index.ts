@@ -113,12 +113,13 @@ export interface ThumbnailTransform {
 	dataUrl: string | null;
 }
 
-/** Item detected by AI, ready for review */
+/** Item prepared for review */
 export interface ReviewItem extends ItemCore, ItemExtended {
 	/** Internal stable identity; never included in inventory API payloads. */
 	reviewId?: string;
-	/** Index of the source image in capturedImages array */
-	sourceImageIndex: number;
+	/** Present only for candidates originating from photo analysis. */
+	sourceImageIndex?: number;
+	importSource?: 'amazon';
 	/** Additional images for this specific item */
 	additionalImages?: File[];
 	/** Reference to original file for attachment upload */

@@ -434,7 +434,7 @@ def create_app(app_settings: Settings | None = None, *, static_directory: str | 
         """Serve index.html for client-side routing (SPA fallback)."""
         # Don't fallback for API routes - let them 404 normally
         if request.url.path.startswith("/api/"):
-            return JSONResponse(status_code=404, content={"detail": "Not Found"})
+            return JSONResponse(status_code=404, content={"detail": getattr(exc, "detail", "Not Found")})
         # Serve index.html for all other 404s (SPA client-side routing)
         index_path = os.path.join(static_dir, "index.html")
         if os.path.isfile(index_path):

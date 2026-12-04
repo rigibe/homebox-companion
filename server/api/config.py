@@ -3,6 +3,8 @@
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
+from .amazon import amazon_enabled
+
 router = APIRouter()
 
 
@@ -23,6 +25,7 @@ class ConfigResponse(BaseModel):
     print_enabled: bool
     auth_mode: str
     ai_request_timeout_seconds: int
+    amazon_import_enabled: bool
 
 
 @router.get("/config", response_model=ConfigResponse)
@@ -46,4 +49,5 @@ async def get_config(request: Request) -> ConfigResponse:
         print_enabled=app_settings.print_enabled,
         auth_mode=app_settings.auth_mode,
         ai_request_timeout_seconds=app_settings.ai_request_timeout_seconds,
+        amazon_import_enabled=amazon_enabled(app_settings),
     )

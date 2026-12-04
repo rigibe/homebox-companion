@@ -1178,7 +1178,18 @@ class ScanWorkflow {
 
 	/** Get source image for a review/confirmed item */
 	getSourceImage(item: Pick<ReviewItem, 'sourceImageIndex'>): DeepReadonly<CapturedImage> | null {
-		return this.captureService.getImage(item.sourceImageIndex);
+		return item.sourceImageIndex === undefined
+			? null
+			: this.captureService.getImage(item.sourceImageIndex);
+	}
+
+	async reviewAmazonListing(item: ReviewItem): Promise<boolean> {
+		if (this._status !== 'capturing' || !this.state.locationId) return false;
+		const generation = this.contextGeneration;
+		this.reviewService.setDetectedItems([item]);
+		this._status = 'reviewing';
+		await this.persistAsync();
+		return generation === this.contextGeneration && this._status === 'reviewing';
 	}
 
 	/** Get last submission result (preserved after workflow completion) */

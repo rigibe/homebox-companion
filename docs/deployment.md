@@ -116,3 +116,14 @@ New entries redact configured credentials and common credential fields before
 emission, and exception logs do not include diagnostic local variables. Historical
 log files are not rewritten. Logs can contain inventory prompts, responses and
 other sensitive details, so review exports before sharing them.
+# Optional Amazon import
+
+Set `HBC_AMAZON_SCRAPER_URL` to the private product lookup service's base URL
+to show **Import from Amazon** on the capture screen. Leave it unset to disable
+the feature. `HBC_AMAZON_MARKETPLACES` defaults to `IT` and accepts a
+comma-separated subset of `IT,DE,GB,US`; enable marketplaces after testing them
+on your deployment. Keep the scraper private and restrict its egress to the
+enabled storefronts. Companion expects `GET /products/details` with `product`
+(an ASIN) and `country` (the marketplace code), using the Omkar Cloud response
+shape pinned in the deployment. Catalog images are downloaded directly by
+Companion from `m.media-amazon.com`.

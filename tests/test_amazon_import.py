@@ -1,0 +1,105 @@
+"""Amazon import mapping and network boundary regressions."""
+
+import io
+
+import pytest
+from fastapi import HTTPException
+from PIL import Image
+
+from server.api.amazon import image_path, listing_fields, normalize_image, parse_listing_link
+
+ASIN = "B0HCNR4BXS"
+SOURCE = f"https://www.amazon.it/dp/{ASIN}"
+
+
+@pytest.mark.parametrize(
+    ("link", "country", "host"),
+    [
+        (f"amazon.it/dp/{ASIN}", "IT", "amazon.it"),
+        (f"https://www.amazon.de/Product/dp/{ASIN.lower()}/ref=test?tag=example", "DE", "amazon.de"),
+        (f"https://amazon.co.uk/gp/product/{ASIN}", "GB", "amazon.co.uk"),
+        (f"https://m.amazon.com/gp/aw/d/{ASIN}", "US", "amazon.com"),
+    ],
+)
+def test_direct_links(link, country, host):
+    assert parse_listing_link(link, {country}) == (country, ASIN, f"https://www.{host}/dp/{ASIN}")
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        f"https://amazon.it.example/dp/{ASIN}",
+        f"https://example.test@amazon.it/dp/{ASIN}",
+        f"https://www.amazon.it:443/dp/{ASIN}",
+        f"https://localhost/dp/{ASIN}",
+        f"https://amazon.it/s?url=/dp/{ASIN}",
+        f"https://amazon.it/dp/{ASIN}XYZ",
+        f"https://www.amazon.de/dp/{ASIN}",
+        "https://amzn.to/share",
+    ],
+)
+def test_unsupported_links(link):
+    with pytest.raises(HTTPException) as exc:
+        parse_listing_link(link, {"IT"})
+    assert exc.value.status_code == 400
+
+
+def test_partial_listing_mapping():
+    item = listing_fields(
+        {
+            "brand": {"name": "Marca: Example"},
+            "details": {"numero_modello_articolo": "M1"},
+            "bullets": ["First", "Second"],
+            "images": [
+                {"link": "http://m.media-amazon.com/images/I/not-https.jpg"},
+                {"link": "https://m.media-amazon.com/images/I/photo.jpg"},
+                {"link": "https://m.media-amazon.com/images/I/photo.jpg"},
+            ],
+            "price": 12,
+        },
+        ASIN,
+        SOURCE,
+        30,
+    )
+    assert item.model_dump() == {
+        "name": "",
+        "description": "• First\n• Second",
+        "manufacturer": "Example",
+        "model_number": "M1",
+        "notes": SOURCE,
+        "images": ["/images/I/photo.jpg"],
+        "shortened": False,
+    }
+
+
+def test_description_takes_precedence_and_is_bounded():
+    item = listing_fields({"title": "Present", "description": "a" * 1001, "bullets": ["ignored"]}, ASIN, SOURCE, 30)
+    assert item.description == "a" * 1000
+    assert item.shortened
+
+
+@pytest.mark.parametrize("data", [{}, {"asin": "B000000001", "title": "Different listing"}])
+def test_unusable_listing(data):
+    with pytest.raises(HTTPException) as exc:
+        listing_fields(data, ASIN, SOURCE, 30)
+    assert exc.value.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://m.media-amazon.com.example/images/I/photo.jpg",
+        "https://m.media-amazon.com/images/I/../../other.jpg",
+        "https://m.media-amazon.com/images/I/photo.jpg?forward=elsewhere",
+    ],
+)
+def test_only_canonical_cdn_image_paths(url):
+    assert image_path(url) is None
+
+
+def test_catalog_response_is_a_reencoded_image():
+    source = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(source, "PNG")
+    with Image.open(io.BytesIO(normalize_image(source.getvalue()))) as image:
+        assert image.format == "JPEG"
+        assert image.size == (10, 10)

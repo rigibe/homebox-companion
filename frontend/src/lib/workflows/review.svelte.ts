@@ -109,11 +109,13 @@ export class ReviewService {
 		if (removedIndices.length === 0) return;
 
 		this._detectedItems = this._detectedItems.map((item) => {
-			let newIndex = item.sourceImageIndex;
+			const sourceIndex = item.sourceImageIndex;
+			if (sourceIndex === undefined) return item;
+			let newIndex = sourceIndex;
 			// For each removed index that was below or equal to this item's source,
 			// decrement the index (but only if the source wasn't the removed index itself)
 			for (const removed of removedIndices) {
-				if (removed < item.sourceImageIndex) {
+				if (removed < sourceIndex) {
 					newIndex--;
 				}
 			}

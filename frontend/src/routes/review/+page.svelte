@@ -268,7 +268,9 @@
 		const reviewedItemId = currentItem?.reviewId;
 		const corrected = await editor.correct(
 			editedItem,
-			images[editedItem.sourceImageIndex]?.file,
+			editedItem.sourceImageIndex === undefined
+				? undefined
+				: images[editedItem.sourceImageIndex]?.file,
 			correctionPrompt,
 			() => workflow.currentItem?.reviewId === reviewedItemId,
 			(updates) => {
@@ -506,12 +508,14 @@
 				/>
 
 				<!-- AI Correction panel -->
-				<AiCorrectionPanel
-					expanded={showAiCorrection}
-					loading={isProcessing}
-					onToggle={toggleAiCorrection}
-					onCorrect={handleAiCorrection}
-				/>
+				{#if editedItem.importSource !== 'amazon'}
+					<AiCorrectionPanel
+						expanded={showAiCorrection}
+						loading={isProcessing}
+						onToggle={toggleAiCorrection}
+						onCorrect={handleAiCorrection}
+					/>
+				{/if}
 			</div>
 		</div>
 	{:else}

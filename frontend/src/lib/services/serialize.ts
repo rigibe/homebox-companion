@@ -51,7 +51,8 @@ export interface StoredReviewItem extends ItemCore, ItemExtended {
 	/** Ordered selected photos; absent on older sessions. Empty means explicitly removed. */
 	photos?: StoredPhoto[];
 	custom_fields?: Record<string, string> | null;
-	sourceImageIndex: number;
+	sourceImageIndex?: number;
+	importSource?: ReviewItem['importSource'];
 	/** Original image filename for reconstruction */
 	originalFilename?: string;
 	originalMimeType?: string;
@@ -273,6 +274,7 @@ export function serializeReviewItem(item: ReviewItem): StoredReviewItem {
 		custom_fields: item.custom_fields,
 		// ReviewItem-specific fields
 		sourceImageIndex: item.sourceImageIndex,
+		importSource: item.importSource,
 		originalFilename: item.originalFile?.name,
 		originalMimeType: item.originalFile?.type,
 		customThumbnail: item.customThumbnail,
@@ -389,6 +391,7 @@ export async function deserializeReviewItem(stored: StoredReviewItem): Promise<R
 		custom_fields: stored.custom_fields,
 		// ReviewItem-specific fields
 		sourceImageIndex: stored.sourceImageIndex,
+		importSource: stored.importSource,
 		originalFile,
 		additionalImages,
 		customThumbnail: stored.customThumbnail,
