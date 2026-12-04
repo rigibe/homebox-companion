@@ -26,7 +26,7 @@ from ..core.exceptions import (
     HomeboxTimeoutError,
 )
 from .auth import HomeboxAccess
-from .models import Attachment, Group, Item, ItemCreate, Location, Tag
+from .models import Attachment, Group, Item, ItemCreate, Location, Tag, truncate_item_description
 from .relationships import item_update_payload
 
 
@@ -1000,6 +1000,8 @@ class HomeboxClient:
         """
         if "assetId" in item_data:
             item_data = {**item_data, "assetId": normalize_asset_id(item_data["assetId"])}
+        if isinstance(item_data.get("description"), str):
+            item_data = {**item_data, "description": truncate_item_description(item_data["description"])}
         response = await self.client.put(
             f"{self.base_url}/entities/{item_id}",
             headers=self._auth_headers(token, content_type="application/json"),

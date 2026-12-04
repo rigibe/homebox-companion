@@ -16,6 +16,7 @@ from homebox_companion.ai.images import compress_image_for_upload
 from homebox_companion.core import HomeboxAPIError
 from homebox_companion.homebox import ItemCreate
 from homebox_companion.homebox.asset_id import normalize_asset_id
+from homebox_companion.homebox.models import truncate_item_description
 from homebox_companion.homebox.relationships import (
     item_update_payload,
     location_override_for_parent,
@@ -125,7 +126,9 @@ async def create_items(
             detected_item = DetectedItem(
                 name=item_input.name,
                 quantity=item_input.quantity,
-                description=item_input.description,
+                description=(
+                    truncate_item_description(item_input.description) if item_input.description is not None else None
+                ),
                 parent_id=parent_id,
                 tag_ids=validated_tag_ids if validated_tag_ids else None,
                 manufacturer=item_input.manufacturer,

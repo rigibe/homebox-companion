@@ -35,6 +35,14 @@ async def submit(gateway, items):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("description", ["a" * 1001, "😀" * 251])
+async def test_batch_creation_truncates_long_descriptions(gateway, description):
+    response = await submit(gateway, [{"name": "Lamp", "description": description}])
+    assert response.status_code == 200
+    assert gateway.create_item.call_args.args[0].description == description.encode()[:1000].decode(errors="ignore")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("extended", [False, True])
 async def test_explicit_container_wins_over_location_with_or_without_enrichment(gateway, extended):
     item = {"name": "Lamp", "parent_id": "container", "location_id": "item-location"}

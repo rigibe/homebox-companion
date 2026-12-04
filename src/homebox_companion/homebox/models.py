@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 __all__ = [
     "EntityType",
@@ -143,6 +143,14 @@ class Item(BaseModel):
 # =============================================================================
 
 
+def truncate_item_description(description: str) -> str:
+    """Match Homebox's 1000-byte UTF-8 limit without splitting a character."""
+    encoded = description.encode("utf-8")
+    if len(encoded) <= 1000:
+        return description
+    return encoded[:1000].decode("utf-8", errors="ignore")
+
+
 class ItemCreate(BaseModel):
     """Data for creating a new item in Homebox.
 
@@ -160,6 +168,11 @@ class ItemCreate(BaseModel):
     # children would not otherwise inherit the selected location. 0.26 ignores it.
     location_id: str | None = Field(default=None, alias="locationId")
     tag_ids: list[str] | None = Field(default=None, alias="tagIds")
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def limit_description(cls, value: str) -> str:
+        return truncate_item_description(value) if isinstance(value, str) else value
 
 
 class ItemUpdate(BaseModel):
