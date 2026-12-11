@@ -267,7 +267,7 @@ class TestBuildLanguageInstruction:
 
     @pytest.mark.parametrize(
         "language",
-        ["Spanish", "German", "French", "Japanese", "Portuguese"],
+        ["Spanish", "German", "French", "Japanese", "Portuguese", "Italian"],
     )
     def test_non_english_contains_language_directive(self, language: str) -> None:
         """Non-English languages should include output directive."""
@@ -281,6 +281,16 @@ class TestBuildLanguageInstruction:
         result = build_language_instruction("German")
 
         assert "field names" in result.lower() or "English" in result
+
+    def test_explicitly_translates_titles(self) -> None:
+        """The name value is a translated title, not a JSON key to translate."""
+        result = build_language_instruction("Italian")
+
+        assert "titles (the values of the 'name' field)" in result
+        assert "in Italian" in result
+        assert "Translate the item type" in result
+        assert "Preserve brand names" in result
+        assert "Keep JSON field names" in result
 
 
 class TestPromptStructureProperties:

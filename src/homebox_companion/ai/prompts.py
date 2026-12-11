@@ -191,7 +191,9 @@ def build_language_instruction(output_language: str | None) -> str:
         return ""
 
     return (
-        f"\nOUTPUT LANGUAGE: Write all item names, descriptions, and notes "
-        f"in {output_language.strip()}. Keep field names (name, description, etc.) "
-        f"in English for JSON compatibility.\n"
+        f"\nOUTPUT LANGUAGE: Write all item titles (the values of the 'name' field), "
+        f"descriptions, and notes in {output_language.strip()}. Translate the item type "
+        f"and other descriptive words in every title, even when examples or source text "
+        f"are in English. Preserve brand names, product names, model numbers, and codes. "
+        f"Keep JSON field names (name, description, etc.) in English for compatibility.\n"
     )
