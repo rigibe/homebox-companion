@@ -33,7 +33,7 @@ test('a failed primary catalog attachment keeps the item and attempts the remain
 		return json({});
 	});
 	await selectLocation(page);
-	await page.getByRole('button', { name: 'Import from Amazon' }).click();
+	await page.getByRole('button', { name: 'Amazon', exact: true }).click();
 	await page.getByLabel('Amazon product link').fill(notes);
 	await page.getByRole('button', { name: 'Look up product' }).click();
 	await page.getByRole('button', { name: 'Select all' }).click();
