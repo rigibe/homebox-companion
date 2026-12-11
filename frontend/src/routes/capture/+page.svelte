@@ -896,9 +896,7 @@
 			</div>
 		{:else if !showAmazon}
 			<!-- Enhanced empty state -->
-			<div
-				class="mb-6 flex min-h-80 flex-col items-center justify-center px-2 py-12 sm:min-h-112"
-			>
+			<div class="mb-6 flex min-h-80 flex-col items-center justify-center px-2 py-12 sm:min-h-112">
 				<!-- Capture buttons -->
 				<div class="mb-6 flex w-full max-w-md justify-center gap-3 sm:gap-4">
 					<button

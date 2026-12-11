@@ -96,7 +96,8 @@ async def test_summary_uses_full_listing_and_configured_preferences(monkeypatch)
         lambda: FieldPreferences(output_language="Italian", description="Concise specifications"),
     )
     assert await summarize_listing({"description": "a" * 1200 + "late detail", "bullets": ["bullet detail"]}) == (
-        "", "Riassunto del prodotto"
+        "",
+        "Riassunto del prodotto",
     )
 
 
@@ -116,6 +117,8 @@ async def test_summary_skips_empty_and_rejects_empty_response(monkeypatch):
 @pytest.mark.asyncio
 async def test_lookup_translates_listing_title_and_description(monkeypatch):
     from types import SimpleNamespace
+
+    from starlette.requests import Request
 
     from homebox_companion.core.field_preferences import FieldPreferences
     from server.api.amazon import ListingLink, lookup
@@ -157,7 +160,7 @@ async def test_lookup_translates_listing_title_and_description(monkeypatch):
     monkeypatch.setattr("server.api.amazon.json_completion", completion)
     monkeypatch.setattr("server.api.amazon.load_field_preferences", lambda: FieldPreferences(output_language="Italian"))
     settings = SimpleNamespace(amazon_marketplaces="IT", amazon_scraper_url="http://scraper", capture_max_images=30)
-    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=settings)))
+    request = Request({"type": "http", "app": SimpleNamespace(state=SimpleNamespace(settings=settings))})
     listing = await lookup(ListingLink(url=SOURCE), request)
     assert listing.name == "Telecamera endoscopica"
     assert listing.description == "Telecamera"
