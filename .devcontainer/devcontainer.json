@@ -1,0 +1,15 @@
+{
+  "name": "Homebox Companion",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "vscode",
+  "postCreateCommand": "uv sync --locked --all-groups && npm ci --prefix frontend",
+  "forwardPorts": [8000, 5173],
+  "customizations": {
+    "vscode": {
+      "extensions": ["ms-python.python", "charliermarsh.ruff", "svelte.svelte-vscode"]
+    }
+  }
+}
