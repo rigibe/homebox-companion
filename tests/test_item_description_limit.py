@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 @pytest.mark.parametrize("description", ["a" * 1000, "a" * 1001, "a" * 999 + "é", "😀" * 251])
 @pytest.mark.parametrize("method", ["create", "update"])
 @pytest.mark.asyncio
-async def test_item_description_limit(description: str, method: str) -> None:
+async def test_item_description_limit(description: str, method: str, monkeypatch: pytest.MonkeyPatch) -> None:
     sent = []
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -26,10 +26,11 @@ async def test_item_description_limit(description: str, method: str) -> None:
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as transport:
         async with HomeboxClient(base_url="http://homebox.test", client=transport) as client:
             if method == "create":
+
                 async def resolve(*args, **kwargs):
                     return "item-type"
 
-                client._resolve_entity_type_id = resolve
+                monkeypatch.setattr(client, "_resolve_entity_type_id", resolve)
                 await client.create_item("token", ItemCreate(name="item", description=description))
             else:
                 data = {"description": description}
