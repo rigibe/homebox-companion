@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from PIL import Image
 
 from homebox_companion.core.exceptions import LLMServiceError
-from server.api.amazon import image_path, listing_fields, normalize_image, parse_listing_link, summarize_description
+from server.api.amazon import image_path, listing_fields, normalize_image, parse_listing_link, summarize_listing
 
 ASIN = "B0HCNR4BXS"
 SOURCE = f"https://www.amazon.it/dp/{ASIN}"
@@ -88,27 +88,79 @@ async def test_summary_uses_full_listing_and_configured_preferences(monkeypatch)
         assert "Concise specifications" in messages[0]["content"]
         assert "late detail" in messages[1]["content"]
         assert "bullet detail" in messages[1]["content"]
-        return {"description": "Riassunto del prodotto"}
+        return {"name": "", "description": "Riassunto del prodotto"}
 
     monkeypatch.setattr("server.api.amazon.json_completion", completion)
     monkeypatch.setattr(
         "server.api.amazon.load_field_preferences",
         lambda: FieldPreferences(output_language="Italian", description="Concise specifications"),
     )
-    assert await summarize_description({"description": "a" * 1200 + "late detail", "bullets": ["bullet detail"]}) == (
-        "Riassunto del prodotto"
+    assert await summarize_listing({"description": "a" * 1200 + "late detail", "bullets": ["bullet detail"]}) == (
+        "", "Riassunto del prodotto"
     )
 
 
 @pytest.mark.asyncio
 async def test_summary_skips_empty_and_rejects_empty_response(monkeypatch):
     async def completion(*args, **kwargs):
-        return {"description": " "}
+        return {"name": " ", "description": " "}
 
     monkeypatch.setattr("server.api.amazon.json_completion", completion)
-    assert await summarize_description({"title": "Product"}) == ""
+    assert await summarize_listing({}) == ("", "")
     with pytest.raises(LLMServiceError):
-        await summarize_description({"description": "Product details"})
+        await summarize_listing({"description": "Product details"})
+    with pytest.raises(LLMServiceError):
+        await summarize_listing({"title": "Product"})
+
+
+@pytest.mark.asyncio
+async def test_lookup_translates_listing_title_and_description(monkeypatch):
+    from types import SimpleNamespace
+
+    from homebox_companion.core.field_preferences import FieldPreferences
+    from server.api.amazon import ListingLink, lookup
+
+    class Response:
+        status_code = 200
+        headers = {}
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        def raise_for_status(self):
+            pass
+
+        async def aiter_raw(self, **kwargs):
+            yield b'{"title":"Endoskopkamera","description":"Kamera"}'
+
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        def stream(self, *args, **kwargs):
+            return Response()
+
+    async def completion(messages, **kwargs):
+        return {"name": "Telecamera endoscopica", "description": "Telecamera"}
+
+    monkeypatch.setattr("server.api.amazon.httpx.AsyncClient", Client)
+    monkeypatch.setattr("server.api.amazon.amazon_enabled", lambda settings: True)
+    monkeypatch.setattr("server.api.amazon.json_completion", completion)
+    monkeypatch.setattr("server.api.amazon.load_field_preferences", lambda: FieldPreferences(output_language="Italian"))
+    settings = SimpleNamespace(amazon_marketplaces="IT", amazon_scraper_url="http://scraper", capture_max_images=30)
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(settings=settings)))
+    listing = await lookup(ListingLink(url=SOURCE), request)
+    assert listing.name == "Telecamera endoscopica"
+    assert listing.description == "Telecamera"
 
 
 @pytest.mark.parametrize("data", [{}, {"asin": "B000000001", "title": "Different listing"}])
