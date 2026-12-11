@@ -1,6 +1,6 @@
 services:
   homebox-companion:
-    image: ghcr.io/duelion/homebox-companion:latest
+    image: ghcr.io/rigibe/homebox-companion:latest
     container_name: homebox-companion
     restart: always
     environment:

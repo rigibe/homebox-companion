@@ -5,6 +5,10 @@ on:
     types: [prereleased, released]
   workflow_dispatch:
     inputs:
+      release_tag:
+        description: "Existing stable release tag to publish (for example v3.2.4); leave blank for a test build"
+        required: false
+        type: string
       dry_run:
         description: "Build only, do not push to registry (for testing ARM64 builds)"
         required: false
@@ -26,13 +30,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          ref: ${{ inputs.release_tag != '' && format('refs/tags/{0}', inputs.release_tag) || github.event.release.tag_name || github.ref }}
 
       - name: Verify version matches tag
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.release_tag != ''
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
         run: |
           set -euo pipefail
-          TAG="${{ github.event.release.tag_name }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Manual release tags must use the stable format vX.Y.Z"
+            exit 1
+          fi
           TAG_VERSION="${TAG#v}"
           PYPROJECT_VERSION=$(grep -Po '^version\s*=\s*"\K[^"]+' pyproject.toml || true)
           if [ -z "$PYPROJECT_VERSION" ]; then
@@ -66,10 +75,10 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=semver,pattern={{version}},value=${{ github.event.release.tag_name }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ github.event.release.tag_name }}
-            type=raw,value=latest,enable=${{ github.event_name == 'release' && !github.event.release.prerelease }}
-            type=raw,value=test,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=semver,pattern={{version}},value=${{ github.event.release.tag_name || inputs.release_tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ github.event.release.tag_name || inputs.release_tag }}
+            type=raw,value=latest,enable=${{ (github.event_name == 'release' && !github.event.release.prerelease) || inputs.release_tag != '' }}
+            type=raw,value=test,enable=${{ github.event_name == 'workflow_dispatch' && inputs.release_tag == '' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
